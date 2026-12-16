@@ -98,30 +98,55 @@
 
 ## Build, Run, Test, and Shutdown
 
+### 0. Setup (Clone and Branch Checkout)
+```bash
+git clone https://github.com/shifhu1234/DISSECT-CF-Fog.git
+cd DISSECT-CF-Fog
+git checkout master
+```
+
 ### 1. Core Simulator (`simulator/`)
 - **Compile and package (fat JAR):**
+  > **Known build issue (verified on `master`):** Plain `mvn clean package` fails in the `test` phase due to `FeatureManagerTest` (1 `ERROR` out of 270 tests), preventing JAR packaging. Working package commands:
+
+  **Linux (bash/zsh):**
   ```bash
   cd simulator
-  mvn clean package
+  # Run all other tests (excluding FeatureManagerTest):
+  mvn clean package -Dtest='!FeatureManagerTest' -Dcheckstyle.skip=true
+
+  # Skip tests for a fast package:
+  mvn clean package -DskipTests -Dcheckstyle.skip=true
   ```
-  > **Known build issue (verified on `master`):** Plain `mvn clean package` fails in the `test` phase due to `FeatureManagerTest` (1 `ERROR` out of 270 tests), preventing JAR packaging. Workarounds (note: in Windows PowerShell 5.1, `-D` flags containing `.` or `!` must be quoted):
-  ```bash
-  # Run all other tests (excluding FeatureManagerTest) and silence Checkstyle noise:
+
+  **Windows (PowerShell):**
+  ```powershell
+  cd simulator
+  # Run all other tests (excluding FeatureManagerTest):
   mvn clean package "-Dtest=!FeatureManagerTest" "-Dcheckstyle.skip=true"
 
-  # Or skip tests completely for a guaranteed fast package:
+  # Skip tests for a fast package:
   mvn clean package -DskipTests "-Dcheckstyle.skip=true"
   ```
 - **Run tests:**
-  ```bash
-  cd simulator
-  mvn test
-  ```
-  *(Note: 39 test classes / 270 tests run; 267 pass, 2 skipped, 1 `ERROR` in `FeatureManagerTest.getFeaturesWithEnoughData` with `NullPointerException`. FL tests can be run independently via `mvn test "-Dtest=hu.u_szeged.inf.fog.simulator.fl.**.*Test"`.)*
-- **Run a simulation from CLI:**
+  - **Linux (bash/zsh):**
+    ```bash
+    cd simulator
+    mvn test
+    mvn test -Dtest='hu.u_szeged.inf.fog.simulator.fl.**.*Test'
+    ```
+  - **Windows (PowerShell):**
+    ```powershell
+    cd simulator
+    mvn test
+    mvn test "-Dtest=hu.u_szeged.inf.fog.simulator.fl.**.*Test"
+    ```
+  *(Note: 39 test classes / 270 tests run; 267 pass, 2 skipped, 1 `ERROR` in `FeatureManagerTest.getFeaturesWithEnoughData` with `NullPointerException`. `ParallelUsageTest` and `PowerMeterTest` have tight wall-clock `@Timeout` limits and may fail intermittently under load.)*
+- **Run a simulation from CLI (Linux and Windows):**
   ```bash
   java -cp target/dissect-cf-fog-1.0.0-SNAPSHOT-jar-with-dependencies.jar hu.u_szeged.inf.fog.simulator.demo.simple.FogSimulationExample
   ```
+  *(For HTML map/timeline visualisation, install: `pip install -r src/main/resources/script/requirement.txt`, and optionally `sudo apt install graphviz` on Linux.)*
 - **Generate Javadoc:**
   ```bash
   mvn javadoc:javadoc
@@ -130,15 +155,25 @@
 
 ### 2. FL Co-Simulation Campaign and Python Harness
 - **Install Python dependencies:**
-  ```bash
-  pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
-  pip install -r harness/requirements.txt
-  ```
+  - **Linux (bash/zsh):**
+    ```bash
+    python3 -m venv .venv
+    source .venv/bin/activate
+    pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+    pip install -r harness/requirements.txt
+    ```
+  - **Windows (PowerShell):**
+    ```powershell
+    python -m venv .venv
+    .\.venv\Scripts\Activate.ps1
+    pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+    pip install -r harness/requirements.txt
+    ```
 - **Run Python unit tests:**
   ```bash
-  python -m pytest harness/
+  python -m pytest harness/   # On Linux: python3 -m pytest harness/
   ```
-- **Run full or staged campaign (resumable):**
+- **Run full or staged campaign (native on Linux; Git Bash / WSL on Windows):**
   ```bash
   sh tools/run_campaign.sh          # full campaign: prereg, V, S1-S6, report
   sh tools/run_campaign.sh V        # calibration cell + fidelity gate only
@@ -146,23 +181,28 @@
   ```
 - **Regenerate report from reference artefacts (without re-simulating):**
   ```bash
-  python analysis/report.py --results-root artefacts --campaign paper \
-      --scenario V --scenario S1 --scenario S2 \
-      --scenario S3 --scenario S4 --scenario S5
+  python analysis/report.py --results-root artefacts --campaign paper --scenario V --scenario S1 --scenario S2 --scenario S3 --scenario S4 --scenario S5
   ```
 - **Shutdown:** Interruptible via `Ctrl+C`; `FLScenarioRunner` skips any cell that already has `pass3/run_metadata.json` on re-run.
 
 ### 3. Executor (`executor/`)
 - **Build and run:**
-  ```bash
-  cd simulator && mvn clean install -DskipTests "-Dcheckstyle.skip=true"
-  cd ../executor && mvn clean package
-  java -jar target/dissect-cf-fog-executor-1.0.0-SNAPSHOT.jar
-  ```
+  - **Linux (bash/zsh):**
+    ```bash
+    cd simulator && mvn clean install -DskipTests -Dcheckstyle.skip=true
+    cd ../executor && mvn clean package
+    java -jar target/dissect-cf-fog-executor-1.0.0-SNAPSHOT.jar
+    ```
+  - **Windows (PowerShell):**
+    ```powershell
+    cd simulator; mvn clean install -DskipTests "-Dcheckstyle.skip=true"
+    cd ..\executor; mvn clean package
+    java -jar target/dissect-cf-fog-executor-1.0.0-SNAPSHOT.jar
+    ```
 - **Shutdown:** `Ctrl+C` (`SIGINT` / `SIGTERM`); Spring Boot cleanly shuts down MongoDB polling and connections.
 
 ### 4. Predictor UI (`predictor-ui/ui/`)
-- **Build, run, and test:**
+- **Build, run, and test (Linux and Windows):**
   ```bash
   cd predictor-ui/ui
   npm install

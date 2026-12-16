@@ -98,31 +98,55 @@ A **DISSECT-CF-Fog** a Szegedi Tudományegyetem Szoftverfejlesztés Tanszékéne
 
 ## Indítás, tesztelés és leállítás
 
+### 0. Előkészítés (Klónozás és ágválasztás)
+```bash
+git clone https://github.com/shifhu1234/DISSECT-CF-Fog.git
+cd DISSECT-CF-Fog
+git checkout master
+```
+
 ### 1. Core Simulator (`simulator/`)
 - **Fordítás és csomagolás (fat JAR létrehozása):**
+  > **Ismert build-probléma (`master` ágon verifikálva):** A nyers `mvn clean package` a `test` fázisban elbukik a `FeatureManagerTest` hibája miatt (270 tesztből 1 `ERROR`), így a JAR csomagolás nem fut le. A csomagoláshoz használható parancsok:
+
+  **Linux (bash/zsh):**
   ```bash
   cd simulator
-  mvn clean package
+  # Csak a hibás FeatureManagerTest kizárásával:
+  mvn clean package -Dtest='!FeatureManagerTest' -Dcheckstyle.skip=true
+
+  # Tesztek kihagyásával (gyors csomagolás):
+  mvn clean package -DskipTests -Dcheckstyle.skip=true
   ```
-  > **Ismert build-probléma (`master` ágon verifikálva):** A nyers `mvn clean package` a `test` fázisban elbukik a `FeatureManagerTest` hibája miatt (270 tesztből 1 `ERROR`), így a JAR csomagolás nem fut le. A csomagoláshoz használható kerülőparancsok:
-  ```bash
-  # Összes többi teszt futtatásával (csak a hibás FeatureManagerTest kizárása) + Checkstyle zaj elnémítása
-  # (Windows PowerShellben a pontot/felkiáltójelet tartalmazó -D kapcsolókat idézőjelbe kell tenni!):
+
+  **Windows (PowerShell):**
+  ```powershell
+  cd simulator
+  # Csak a hibás FeatureManagerTest kizárásával:
   mvn clean package "-Dtest=!FeatureManagerTest" "-Dcheckstyle.skip=true"
 
-  # Vagy tesztek kihagyásával:
+  # Tesztek kihagyásával (gyors csomagolás):
   mvn clean package -DskipTests "-Dcheckstyle.skip=true"
   ```
 - **Tesztek futtatása:**
+  - **Linux (bash/zsh):**
+    ```bash
+    cd simulator
+    mvn test
+    mvn test -Dtest='hu.u_szeged.inf.fog.simulator.fl.**.*Test'
+    ```
+  - **Windows (PowerShell):**
+    ```powershell
+    cd simulator
+    mvn test
+    mvn test "-Dtest=hu.u_szeged.inf.fog.simulator.fl.**.*Test"
+    ```
+  *(Megjegyzés: 39 tesztosztály / 270 teszt fut le; 267 sikeres, 2 kihagyott, 1 `ERROR` a `prediction` csomag `FeatureManagerTest.getFeaturesWithEnoughData` metódusában `NullPointerException` miatt. A `ParallelUsageTest` és `PowerMeterTest` időzítés-érzékeny `@Timeout` korlátai terhelés alatt időszakosan hibázhatnak.)*
+- **Példaszimuláció indítása CLI-ből (Linux és Windows):**
   ```bash
-  cd simulator
-  mvn test
+  java -cp target/dissect-cf-fog-1.0.0-SNAPSHOT-jar-with-dependencies.jar hu.u_szeged.inf.fog.simulator.demo.simple.FogSimulationExample
   ```
-  *(Megjegyzés: 39 tesztosztály / 270 teszt fut le; 267 sikeres, 2 kihagyott, 1 `ERROR` a `prediction` csomag `FeatureManagerTest.getFeaturesWithEnoughData` metódusában `NullPointerException` miatt. Az FL tesztek külön is futtathatók pl. `mvn test -Dtest="hu.u_szeged.inf.fog.simulator.fl.**.*Test"` paranccsal.)*
-- **Példaszimuláció indítása CLI-ből:**
-  ```bash
-  java -cp target/dissect-cf-fog-1.0.0-SNAPSHOT-jar-with-dependencies.jar hu.u_szeged.inf.fog.simulator.demo.XMLSimulation
-  ```
+  *(A HTML térkép/idővonal vizualizációhoz előzetesen telepítendő: `pip install -r src/main/resources/script/requirement.txt`, Linuxon opcionálisan `sudo apt install graphviz`.)*
 - **Javadoc generálása:**
   ```bash
   mvn javadoc:javadoc
@@ -131,15 +155,25 @@ A **DISSECT-CF-Fog** a Szegedi Tudományegyetem Szoftverfejlesztés Tanszékéne
 
 ### 2. FL Ko-szimulációs Kampány és Python Harness
 - **Python függőségek telepítése:**
-  ```bash
-  pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
-  pip install -r harness/requirements.txt
-  ```
+  - **Linux (bash/zsh):**
+    ```bash
+    python3 -m venv .venv
+    source .venv/bin/activate
+    pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+    pip install -r harness/requirements.txt
+    ```
+  - **Windows (PowerShell):**
+    ```powershell
+    python -m venv .venv
+    .\.venv\Scripts\Activate.ps1
+    pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+    pip install -r harness/requirements.txt
+    ```
 - **Python egységtesztek futtatása:**
   ```bash
-  python -m pytest harness/
+  python -m pytest harness/   # Linuxon: python3 -m pytest harness/
   ```
-- **Teljes vagy szakaszos kampány futtatása (folytatható):**
+- **Teljes vagy szakaszos kampány futtatása (Linuxon közvetlenül, Windowson Git Bash / WSL alatt):**
   ```bash
   sh tools/run_campaign.sh          # teljes kampány: prereg, V, S1-S6, report
   sh tools/run_campaign.sh V        # csak kalibrációs cella + fidelity gate
@@ -147,23 +181,28 @@ A **DISSECT-CF-Fog** a Szegedi Tudományegyetem Szoftverfejlesztés Tanszékéne
   ```
 - **Riport újragenerálása a referencia artefactokból (újraszimulálás nélkül):**
   ```bash
-  python analysis/report.py --results-root artefacts --campaign paper \
-      --scenario V --scenario S1 --scenario S2 \
-      --scenario S3 --scenario S4 --scenario S5
+  python analysis/report.py --results-root artefacts --campaign paper --scenario V --scenario S1 --scenario S2 --scenario S3 --scenario S4 --scenario S5
   ```
 - **Leállítás:** `Ctrl+C`-vel biztonságosan megszakítható; a `FLScenarioRunner` minden olyan cellát átugrik újraindításkor, amelynek már megvan a `pass3/run_metadata.json` fájlja.
 
 ### 3. Executor (`executor/`)
 - **Build és indítás:**
-  ```bash
-  cd simulator && mvn clean install
-  cd ../executor && mvn clean package
-  java -jar target/dissect-cf-fog-executor-1.0.0-SNAPSHOT.jar
-  ```
+  - **Linux (bash/zsh):**
+    ```bash
+    cd simulator && mvn clean install -DskipTests -Dcheckstyle.skip=true
+    cd ../executor && mvn clean package
+    java -jar target/dissect-cf-fog-executor-1.0.0-SNAPSHOT.jar
+    ```
+  - **Windows (PowerShell):**
+    ```powershell
+    cd simulator; mvn clean install -DskipTests "-Dcheckstyle.skip=true"
+    cd ..\executor; mvn clean package
+    java -jar target/dissect-cf-fog-executor-1.0.0-SNAPSHOT.jar
+    ```
 - **Leállítás:** `Ctrl+C` (`SIGINT` / `SIGTERM`), a Spring Boot konténer tisztán leállítja a MongoDB pollingot és kapcsolatokat.
 
 ### 4. Predictor UI (`predictor-ui/ui/`)
-- **Build, futtatás és tesztelés:**
+- **Build, futtatás és tesztelés (Linux és Windows):**
   ```bash
   cd predictor-ui/ui
   npm install
@@ -187,8 +226,9 @@ A **DISSECT-CF-Fog** a Szegedi Tudományegyetem Szoftverfejlesztés Tanszékéne
    - Hiányzik a gyökérszintű aggregator/parent `pom.xml`: az `executor` manuális `mvn install:install-file` lépést igényel, és a `lombok` verziója is eltér a két modulban (`1.18.30` vs. `1.18.26`).
    - Nincs `.github/workflows` CI pipeline; célszerű GitHub Actions-ben futtatni a `mvn test` és `pytest harness/` teszteket, valamint a Checkstyle-t (`failOnViolation` jelenleg `false`).
 4. **Build-tapasztalatok és ismert teszthiba javítása (`mvn clean package` verifikáció alapján):**
-   - **Blokkoló teszthiba:** A `FeatureManagerTest.getFeaturesWithEnoughData` (`simulator/src/test/java/hu/u_szeged/inf/fog/simulator/test/prediction/FeatureManagerTest.java:23`) `java.lang.NullPointerException`-nel elbukik (`PredictionConfigurator.sqLiteManager is null` a `FeatureManager.java:54` soron), miközben a többi 269 teszt (39 tesztosztály) hiba nélkül lefut (267 pass, 2 skipped). Ez megakadályozza, hogy a szabványos `mvn clean package` elkészítse a `target/*.jar` fájlokat — sürgősen javítandó (pl. mock/inicializált `SqLiteManager` a tesztben vagy null-kezelés).
-   - **Checkstyle figyelmeztetés-áradat:** A `validate` fázisban futó `maven-checkstyle-plugin:3.2.1` **2022 darab `[WARNING]`** üzenetet ír ki a konzolra (hiányzó Javadocok, `*` importok, import-sorrend, behúzási/whitespace hibák, sorhossz > 140, `AbbreviationAsWordInName` / `TypeName` elnevezési sértések). Bár `failOnViolation=false` miatt nem töri el a buildet, elnyomja a valódi hibaüzeneteket. Érdemes a `checkstyle_rules.xml` szabálykészletet a kódbázishoz igazítani (vagy a kódot formázni), illetve lokális futtatáshoz a `-Dcheckstyle.skip=true` opciót dokumentálni.
+   - **Blokkoló teszthiba:** A `FeatureManagerTest.getFeaturesWithEnoughData` (`simulator/src/test/java/hu/u_szeged/inf/fog/simulator/test/prediction/FeatureManagerTest.java:23`) `java.lang.NullPointerException`-nel elbukik (`PredictionConfigurator.sqLiteManager is null` a `FeatureManager.java:54` soron), miközben a többi 269 teszt (39 tesztosztály) hiba nélkül lefut (267 pass, 2 skipped). Ez megakadályozza, hogy a szabványos `mvn clean package` elkészítse a `target/*.jar` fájlokat — sürgősen javítandó (pl. null-ellenőrzéssel vagy inicializált `SqLiteManager`-rel a tesztben).
+   - **Időzítés-érzékeny (flaky) tesztek:** A beágyazott DISSECT-CF `ParallelUsageTest.taskParallelismTest` (100 ms limit) és `PowerMeterTest.simpleConsumptionMonitoring` (400 ms limit) tesztjei terhelés/JIT bemelegedés alatt időszakosan `TimeoutException`-nel elbukhatnak; érdemes lazítani a valós idejű `@Timeout` korlátokat.
+   - **Checkstyle figyelmeztetés-áradat:** A `validate` fázisban futó `maven-checkstyle-plugin:3.2.1` **2022 darab `[WARNING]`** üzenetet ír ki a konzolra (hiányzó Javadocok, `*` importok, import-sorrend, behúzási/whitespace hibák, sorhossz > 140, `AbbreviationAsWordInName` / `TypeName` elnevezési sértések). Bár `failOnViolation=false` miatt nem töri el a buildet, elnyomja a valódi hibaüzeneteket. Érdemes a `checkstyle_rules.xml` szabálykészletet a kódbázishoz igazítani (vagy a kódot formázni).
 5. **Python környezetek szétválasztása / összehangolása:**
    - A `harness/requirements.txt` (`numpy==2.4.3`, `pandas==3.0.3`, `scipy==1.18.0`) és a `predictor-ui/scripts/requirements.txt` (`numpy==2.5.3`, `pandas==2.3.3`, `scipy==1.18.1`) egymással ütköző verziókat rögzít; érdemes `pyproject.toml`-lal vagy dokumentált külön `venv`-ekkel kezelni őket.
 6. **Repó-méret és hordozhatóság:**
